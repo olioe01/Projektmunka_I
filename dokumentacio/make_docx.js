@@ -134,10 +134,11 @@ const authorTable = new Table({
     children: AUTHORS.map((name) => new TableCell({
       width: { size: authorW, type: WidthType.DXA },
       borders: { top: NONE, bottom: NONE, left: NONE, right: NONE },
+      margins: { left: 0, right: 0, bottom: 280 },
       children: [
         new Paragraph({ children: [new TextRun({ text: name, font: FONT, size: 22 })], alignment: AlignmentType.CENTER, spacing: { after: 20 } }),
         ...AFFIL.map((a, i) => new Paragraph({
-          children: [new TextRun({ text: a, font: FONT, size: 18, italics: i < 3 })],
+          children: [new TextRun({ text: a, font: FONT, size: 17, italics: i < 3 })],
           alignment: AlignmentType.CENTER, spacing: { after: 0 },
         })),
       ],
@@ -151,7 +152,7 @@ const header = [
     alignment: AlignmentType.CENTER, spacing: { after: 240 },
   }),
   authorTable,
-  new Paragraph({ children: [], spacing: { after: 240 } }),
+  new Paragraph({ children: [], spacing: { before: 120, after: 120 } }),
 ];
 
 // --- Törzs (kéthasábos rész) ---
@@ -256,7 +257,7 @@ const content = [
   body("Az eredmények értelmezésekor figyelembe kell venni a zajt: az alapmodellt három seeddel a teszten is lefuttatva 0,796 ± 0,010 accuracyt kaptunk, a BiLSTM-nél ugyanez 0,776 ± 0,005 volt. Az 1 százalékpontnál kisebb különbségek tehát nem jelentenek valódi rangsort. Figyelembe kell venni azt is, hogy a mélytanulásos modellek a validációs halmaz leválasztása miatt a klasszikus modellek tanítóhalmazának csak 88%-án tanultak."),
   subsection("Túltanulás"),
   body("A 2. ábra a végső modellek tanulási görbéit mutatja. Minden neurális modellnél a validációs veszteség már az 1–2. epochban eléri a minimumát, utána a tanító veszteség tovább csökken, a validációs pedig meredeken nő. Korai leállítás nélküli, 30 epochos futásoknál a tanító accuracy elérte a kb. 98%-ot, miközben a validációs veszteség a többszörösére nőtt. A paraméterek 87–99%-a az embedding rétegben van (11 894 szó × 100 dimenzió), így a Dropout csak kis mértékben segít, a fő védekezés a korai leállítás. A rekurrens modellek túltanulnak a leggyorsabban."),
-  ...figure("tanulasi_gorbek.png", 326, 192, "A végső DL modellek tanító (pontozott) és validációs (folytonos) vesztesége korai leállítással."),
+  ...figure("tanulasi_gorbek.png", 326, 201, "A végső DL modellek tanító (pontozott) és validációs (folytonos) vesztesége korai leállítással."),
 
   section("Webes alkalmazás"),
   body("A klasszikus modellekhez helyben futtatható webes felületet készítettünk. A Python szerver (`server.py`) a mentett pipeline-okat igény szerint tölti be és gyorsítótárazza, és egy egyszerű JSON API-n keresztül adja vissza a négy modell jóslatát és becsült valószínűségét. A böngészős felületen a felhasználó beírhat vagy példamondatok közül választhat egy angol orvosi mondatot, és a négy modell döntését egymás mellett látja. Az alkalmazás egyetlen paranccsal (`start.sh`) telepíthető és indítható."),
@@ -293,6 +294,8 @@ const doc = new Document({
   sections: [
     { properties: { ...pageProps }, children: header },
     { properties: { ...pageProps, type: SectionType.CONTINUOUS, column: { count: 2, space: COL_GAP, equalWidth: true } }, children: content },
+    // Záró folyamatos szakasztörés: kiegyenlíti az utolsó oldal két hasábját.
+    { properties: { ...pageProps, type: SectionType.CONTINUOUS }, children: [new Paragraph({ children: [] })] },
   ],
 });
 

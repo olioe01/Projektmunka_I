@@ -44,7 +44,7 @@ fig.savefig(OUT / "osszehasonlitas.pdf")
 fig.savefig(OUT / "osszehasonlitas.png", dpi=300)
 
 # 2. Validációs loss görbék (végső modellek, EarlyStopping-gal)
-fig, ax = plt.subplots(figsize=(3.4, 2.0))
+fig, ax = plt.subplots(figsize=(3.4, 2.1))
 for (k, lbl), c in zip(keys, ["#2b6cb0", "#c53030", "#2f855a", "#805ad5"]):
     h = dl[k]["history"]
     ep = range(1, len(h["val_loss"]) + 1)
@@ -53,7 +53,7 @@ for (k, lbl), c in zip(keys, ["#2b6cb0", "#c53030", "#2f855a", "#805ad5"]):
 ax.set_xlabel("Epoch")
 ax.set_ylabel("Bináris keresztentrópia")
 ax.set_xticks(range(1, 6))
-ax.legend(loc="upper left", fontsize=6.5, frameon=False)
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.2), ncol=4, fontsize=6.5, frameon=False, handlelength=1.5, columnspacing=1.0)
 fig.tight_layout()
 fig.savefig(OUT / "tanulasi_gorbek.pdf")
 fig.savefig(OUT / "tanulasi_gorbek.png", dpi=300)

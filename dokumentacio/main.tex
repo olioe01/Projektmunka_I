@@ -1,0 +1,197 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[magyar]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+
+\begin{document}
+
+\title{MedPlain: angol nyelvű orvosi mondatok szakmai és laikus osztályozása klasszikus és mélytanulásos modellekkel}
+
+\author{
+\IEEEauthorblockN{Tohai Olivér}
+\IEEEauthorblockA{\textit{Mérnökinformatika szak} \\
+\textit{Neumann János Informatikai Kar}\\
+\textit{Óbudai Egyetem}\\
+Budapest, Magyarország}
+\and
+\IEEEauthorblockN{Metzger Barnabás}
+\IEEEauthorblockA{\textit{Mérnökinformatika szak} \\
+\textit{Neumann János Informatikai Kar}\\
+\textit{Óbudai Egyetem}\\
+Budapest, Magyarország}
+\and
+\IEEEauthorblockN{Horváth András}
+\IEEEauthorblockA{\textit{Mérnökinformatika szak} \\
+\textit{Neumann János Informatikai Kar}\\
+\textit{Óbudai Egyetem}\\
+Budapest, Magyarország}
+\and
+\IEEEauthorblockN{Milán Attila Gábor}
+\IEEEauthorblockA{\textit{Mérnökinformatika szak} \\
+\textit{Neumann János Informatikai Kar}\\
+\textit{Óbudai Egyetem}\\
+Budapest, Magyarország}
+}
+
+\maketitle
+
+\begin{abstract}
+A projektben azt vizsgáltuk, hogy egy angol nyelvű orvosi mondatról mennyire megbízhatóan dönthető el automatikusan, hogy szakmai (tudományos absztraktból származó) vagy laikusoknak szóló, egyszerűsített szöveg. Az adatokat a PLABA adathalmaz biztosította, amelyből tisztítás és közel-duplikátum szűrés után 7432 mondatpárt, azaz 14\,864 címkézett mondatot kaptunk. Nyolc modellt hasonlítottunk össze azonos, cikkenként leválasztott teszthalmazon: négy TF-IDF alapú klasszikus osztályozót (naiv Bayes, logisztikus regresszió, lineáris SVM, Random Forest) és négy mélytanulásos architektúrát (átlagolt embedding, kétirányú LSTM, egydimenziós konvolúciós háló, kétirányú GRU). A legjobb eredményt a lineáris SVM érte el (accuracy 0,814, F1 0,818), a mélytanulásos modellek közül az egyszerű, átlagolt embeddinges alapmodell teljesített a legjobban (0,807 / 0,804). Eredményeink szerint ezen a feladaton a szókincs dominál, a szórendet modellező rekurrens hálók nem hoznak javulást, viszont gyorsabban túltanulnak. A klasszikus modellekhez helyben futtatható webes felületet is készítettünk.
+\end{abstract}
+
+\begin{IEEEkeywords}
+szövegosztályozás, orvosi szövegek, egyszerűsített nyelv, TF-IDF, LSTM, GRU, konvolúciós neurális háló
+\end{IEEEkeywords}
+
+\section{Bevezetés}
+Az orvosi szakirodalom nyelvezete a nem szakemberek számára nehezen érthető, ezért egyre fontosabb, hogy a betegek számára készült tájékoztatók valóban közérthetők legyenek. Egy automatikus osztályozó, amely egy mondatról megmondja, hogy szakmai vagy laikus stílusú, hasznos lehet például szövegegyszerűsítő rendszerek kimenetének ellenőrzésére vagy betegtájékoztatók szűrésére.
+
+A projekt célja egy ilyen bináris osztályozó elkészítése és a lehetséges megközelítések összevetése volt. A feladatot két részre bontottuk: először klasszikus gépi tanulási módszereket alkalmaztunk TF-IDF jellemzőkön, majd négy mélytanulásos architektúrát vizsgáltunk közös adat-előkészítési és kiértékelési keretben. Mivel minden modellt ugyanazon a felosztáson mértünk, a kapott számok közvetlenül összevethetők. Az elkészült forráskód, a betanított modellek és a kísérleti notebookok nyilvánosan elérhetők a projekt GitHub-tárolójában\footnote{\url{https://github.com/olioe01/Projektmunka_I}}.
+
+\section{Adathalmaz és előfeldolgozás}
+
+\subsection{A PLABA adathalmaz}
+A munkához a PLABA (\emph{Plain Language Adaptation of Biomedical Abstracts}) adathalmazt használtuk~\cite{plaba}. Ez 75 egészségügyi kérdéshez kapcsolódóan 749 PubMed-absztraktot tartalmaz, amelyeket szakértők mondatonként laikus nyelvre adaptáltak (összesen 919 adaptáció). Az eredeti absztrakt mondatai kapták az 1-es (\emph{szakmai}), az adaptált mondatok a 0-s (\emph{laikus}) címkét. Így a két osztály természetesen kiegyensúlyozott.
+
+\subsection{Tisztítás}
+Az eredeti és az adaptált mondatokat azonosítójuk alapján párosítottuk, majd eltávolítottuk az üres és a pontosan ismétlődő párokat. Mivel ugyanaz az absztrakt több kérdéshez is tartozhat, közel-duplikátum szűrést is végeztünk: ha két eredeti mondat TF-IDF vektorainak koszinusz-hasonlósága legalább 0,85 volt, a későbbit elhagytuk. A szűrés után 7432 mondatpár maradt, ami 14\,864 címkézett mondatot jelent.
+
+\subsection{Felosztás}
+A korai kísérletekben egyszerű véletlen felosztást (\texttt{train\_test\_split}) használtunk. Ennél azonban ugyanannak a cikknek a mondatai a tanító- és a teszthalmazba is bekerülhettek, ami a téma és a szókincs átfedése miatt túl optimista becslést ad. Ezért a végleges kísérletekben cikkenkénti csoportos felosztást (\texttt{GroupShuffleSplit}, \texttt{test\_size}=0,2, \texttt{random\_state}=42) alkalmaztunk, és a tanítóhalmazból a tesztben is szereplő, pontosan egyező mondatokat is kivettük. A mélytanulásos modelleknél a tanítóhalmaz 12\%-át (szintén cikkenként) validációs halmazként választottuk le a korai leállításhoz és a hiperparaméterek kiválasztásához. A kapott halmazok méretét az \ref{tab:split}.~táblázat mutatja.
+
+\begin{table}[htbp]
+\caption{Az adathalmaz felosztása}
+\label{tab:split}
+\centering
+\begin{tabular}{lrr}
+\toprule
+\textbf{Halmaz} & \textbf{Mondat} & \textbf{Cikk} \\
+\midrule
+Tanító (klasszikus modellek) & 11\,816 & 599 \\
+\quad ebből tanító (DL modellek) & 10\,370 & 527 \\
+\quad ebből validációs (DL modellek) & 1\,446 & 72 \\
+Teszt (minden modell) & 3\,048 & 150 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Módszerek}
+
+\subsection{Klasszikus modellek}
+A szövegeket TF-IDF vektorokká alakítottuk (legfeljebb 15\,000 jellemző, unigramok és bigramok, angol stopszavak elhagyásával), a vektorizálót kizárólag a tanítóhalmazon illesztve. Erre négy osztályozót tanítottunk a scikit-learn könyvtárral~\cite{sklearn}:
+\begin{itemize}
+\item multinomiális naiv Bayes ($\alpha=1$),
+\item logisztikus regresszió ($C=1$),
+\item lineáris kernelű tartóvektor-gép ($C=1$, Platt-féle valószínűségbecsléssel),
+\item Random Forest 100 döntési fával~\cite{rf}.
+\end{itemize}
+A vektorizálót és az osztályozót egyetlen pipeline-ként mentettük, így a webes felület közvetlenül nyers szövegből tud jósolni.
+
+\subsection{Közös keret a mélytanulásos modellekhez}
+A négy neurális modellt a csapat négy tagja külön-külön fejlesztette, ezért egy közös modult (\texttt{dl\_prep.py}) készítettünk, amely rögzíti az összes közös lépést. A tokenizálást egyetlen, csak a tanítóhalmazon illesztett Keras tokenizer végzi (20\,000 szavas szótár, ismeretlen szavakhoz OOV token). A sorozatok hossza a tanító mondatok token-hosszának 95.~percentilise, azaz 48 token; az ennél hosszabb mondatok (4,7\%) végét levágtuk, a rövidebbeket a végükön nullákkal töltöttük fel. Minden modell 100 dimenziós, véletlenül inicializált, tanítható embeddinggel indul, és szigmoid kimenetű neuronnal zárul.
+
+A tanítás Adam optimalizálóval~\cite{adam} ($\eta=10^{-3}$), bináris keresztentrópia veszteséggel, 64-es kötegmérettel, legfeljebb 30 epochon át történt. A korai leállítás a validációs veszteséget figyelte 3 epoch türelemmel, és a legjobb epoch súlyait állította vissza. A hiperparaméter-kísérleteket kizárólag a validációs halmazon, három különböző seed (42, 43, 44) átlagával értékeltük, mert egy-egy futás eredménye 1--3 százalékponttal is ingadozhat. A teszthalmazt minden modellnél csak egyszer, a kiválasztott végső konfiguráción használtuk. A teszthalmaz egyezését egy ujjlenyomat (hash) ellenőrzi az összesítéskor.
+
+\subsection{Embedding + GlobalAveragePooling1D (alapmodell)}
+Az alapmodell a mondat szavainak embeddingjét átlagolja (GAP), majd egy 64 neuronos ReLU réteg és Dropout után osztályoz~\cite{fasttext}. Ez a modell a szórendet figyelmen kívül hagyja, gyakorlatilag egy tanult ,,szózsák''. Vizsgáltuk a padding maszkolását (\texttt{mask\_zero}), valamint a Dropout arányát (0; 0,2; 0,3; 0,5)~\cite{dropout}.
+
+\subsection{Kétirányú LSTM}
+A második modell az embedding után egy kétirányú LSTM réteget~\cite{lstm,birnn} alkalmaz, amely a mondatot mindkét irányból olvassa, és a két végállapot összefűzésével kapott mondatvektort osztályozza. Kísérleteink: egyirányú és kétirányú LSTM összevetése, egységszám (32/64/128), a külön Dropout réteg aránya, valamint az LSTM saját bemeneti és rekurrens dropoutja.
+
+\subsection{Egydimenziós konvolúciós háló}
+A harmadik modell~\cite{kimcnn} egy 128 szűrős \texttt{Conv1D} réteggel szomszédos tokenekből álló ablakokat (n-gramokat) dolgoz fel, majd \texttt{GlobalMaxPooling1D} réteggel szűrőnként a legerősebb aktivációt tartja meg. Vizsgáltuk a kernelméretet (3/5/7), a szűrők számát (64/128/256), egy második konvolúciós réteg és a Dropout hatását. Kiegészítésként megnéztük, hogy az egyes szűrők mely tokenablakokra aktiválódnak a legerősebben.
+
+\subsection{Kétirányú GRU}
+A negyedik modell a BiLSTM-mel azonos szerkezetű, de GRU cellákat~\cite{gru} használ, amelyek kevesebb kapuval és paraméterrel dolgoznak. A közvetlen összevethetőség érdekében a BiLSTM-mel azonos alapbeállítást (64 egység, Dropout 0,3, kötegméret 64) is lefuttattuk. A további kísérletek a GRU bemeneti dropoutjára, az egységszámra és az embedding utáni \texttt{SpatialDropout1D} rétegre vonatkoztak.
+
+\section{Eredmények}
+
+\subsection{Hiperparaméter-kísérletek}
+Az alapmodellnél a padding maszkolása volt a legfontosabb beállítás: \texttt{mask\_zero=True} mellett a validációs accuracy átlagosan 0,804, nélküle 0,760 volt. Maszk nélkül az átlagolás a padding-tokenek embeddingjét is beszámítja, így rövid mondatoknál a reprezentáció nagy része a mondathosszt kódolja. A Dropout aránya közötti különbségek (0,800--0,804) a seedek közötti szóráson belül maradtak; a végső modell Dropout 0,3-at használ.
+
+A BiLSTM-nél a kétirányú változat kis mértékben jobb volt az egyirányúnál (0,783 vs.\ 0,778), és meglepő módon a kevesebb egység bizonyult jobbnak: 32 egységgel 0,793, 64-gyel 0,783, 128-cal 0,767 validációs accuracyt mértünk. A Dropout réteg kb.\ 2 százalékpontot javított (0,773 $\to$ 0,793), az LSTM saját dropoutja viszont nem hozott további javulást. A rekurrens dropout ráadásul kikapcsolja a cuDNN-gyorsítást, ezért a tanítás kb.\ 47-szer lassabb lett.
+
+A CNN-nél a 7-es kernelméret adta a legjobb és legstabilabb eredményt (validációs F1 0,794 $\pm$ 0,008), a második konvolúciós réteg és a szűrőszám változtatása nem javított. A legerősebben aktiválódó ablakok között jellemzően laikus megfogalmazások (pl.\ ,,researchers also studied how well treatments\ldots'', ,,how the body handles or responds to'') és szakmai statisztikai kifejezések (pl.\ ,,p 0 001'') szerepeltek, vagyis a szűrők valóban stílusjegyeket tanultak meg.
+
+A BiGRU-nál a 128 egységes, belső dropout nélküli konfiguráció adta a legmagasabb validációs accuracyt (0,785 $\pm$ 0,015), de a különbségek itt is a szóráson belül maradtak; a \texttt{SpatialDropout1D} nem javított. A közös 64 egységes beállításon a BiLSTM (0,783 $\pm$ 0,003) és a BiGRU (0,775 $\pm$ 0,017) gyakorlatilag azonosan teljesített, a GRU kb.\ 21\,000-rel kevesebb paramétert használt. A tanítási idők nem vethetők össze közvetlenül, mert a BiLSTM GPU-n, a BiGRU CPU-n futott.
+
+\subsection{Összehasonlítás a teszthalmazon}
+A nyolc modell teszteredményét az \ref{tab:results}.~táblázat és az \ref{fig:comparison}.~ábra foglalja össze. A legjobb eredményt a három lineáris klasszikus modell érte el, közöttük a különbség mindössze 0,3 százalékpont. A mélytanulásos modellek közül az egyszerű GAP alapmodell volt a legjobb, és alig maradt el a klasszikus modellektől. A szekvenciális modellek (BiLSTM, BiGRU) 3--4 százalékponttal gyengébben teljesítettek, és a konfúziós mátrixuk alapján főleg a szakmai mondatokat sorolták tévesen a laikus osztályba. A CNN ezzel szemben a laikus mondatoknál hibázott többet, ezért nála az F1 magasabb az accuracynél.
+
+\begin{table}[htbp]
+\caption{Teszteredmények (3048 mondat, 150 cikk)}
+\label{tab:results}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrr}
+\toprule
+& \textbf{Modell} & \textbf{Acc.} & \textbf{F1} & \textbf{Param.} \\
+\midrule
+\multirow{4}{*}{\rotatebox{90}{\scriptsize TF-IDF}}
+& Naiv Bayes & 0,811 & 0,814 & -- \\
+& Logisztikus regresszió & 0,813 & 0,817 & -- \\
+& Lineáris SVM & \textbf{0,814} & \textbf{0,818} & -- \\
+& Random Forest & 0,760 & 0,747 & -- \\
+\midrule
+\multirow{4}{*}{\rotatebox{90}{\scriptsize DL}}
+& Embedding + GAP & 0,807 & 0,804 & 1,20\,M \\
+& Embedding + BiLSTM(32) & 0,770 & 0,754 & 1,22\,M \\
+& Embedding + Conv1D(k=7) & 0,783 & 0,794 & 1,28\,M \\
+& Embedding + BiGRU(128) & 0,767 & 0,752 & 1,37\,M \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/osszehasonlitas.pdf}}
+\caption{A nyolc modell accuracy és F1 értéke a közös teszthalmazon.}
+\label{fig:comparison}
+\end{figure}
+
+Az eredmények értelmezésekor figyelembe kell venni a zajt: az alapmodellt három seeddel a teszten is lefuttatva $0{,}796 \pm 0{,}010$ accuracyt kaptunk, a BiLSTM-nél ugyanez $0{,}776 \pm 0{,}005$ volt. Az 1 százalékpontnál kisebb különbségek tehát nem jelentenek valódi rangsort. Figyelembe kell venni azt is, hogy a mélytanulásos modellek a validációs halmaz leválasztása miatt a klasszikus modellek tanítóhalmazának csak 88\%-án tanultak.
+
+\subsection{Túltanulás}
+A \ref{fig:curves}.~ábra a végső modellek tanulási görbéit mutatja. Minden neurális modellnél a validációs veszteség már az 1.--2.\ epochban eléri a minimumát, utána a tanító veszteség tovább csökken, a validációs pedig meredeken nő. Korai leállítás nélküli, 30 epochos futásoknál a tanító accuracy elérte a kb.\ 98\%-ot, miközben a validációs veszteség a többszörösére nőtt. A paraméterek 87--99\%-a az embedding rétegben van (11\,894 szó $\times$ 100 dimenzió), így a Dropout csak kis mértékben segít, a fő védekezés a korai leállítás. A rekurrens modellek túltanulnak a leggyorsabban.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/tanulasi_gorbek.pdf}}
+\caption{A végső DL modellek tanító (pontozott) és validációs (folytonos) vesztesége korai leállítással.}
+\label{fig:curves}
+\end{figure}
+
+\section{Webes alkalmazás}
+A klasszikus modellekhez helyben futtatható webes felületet készítettünk. A Python szerver (\texttt{server.py}) a mentett pipeline-okat igény szerint tölti be és gyorsítótárazza, és egy egyszerű JSON API-n keresztül adja vissza a négy modell jóslatát és becsült valószínűségét. A böngészős felületen a felhasználó beírhat vagy példamondatok közül választhat egy angol orvosi mondatot, és a négy modell döntését egymás mellett látja. Az alkalmazás egyetlen paranccsal (\texttt{start.sh}) telepíthető és indítható.
+
+\section{Következtetések}
+Eredményeink szerint a szakmai és a laikus orvosi mondatok elkülönítésében a szókincs a meghatározó: a szakszavak jelenléte vagy hiánya önmagában elég a kb.\ 81\%-os pontossághoz. Ezt jelzi, hogy a TF-IDF alapú lineáris modellek és az embeddingeket átlagoló, szórendet figyelmen kívül hagyó neurális alapmodell érte el a legjobb eredményt. A bonyolultabb, szekvenciális modellek nem javítottak, viszont lassabban tanultak és gyorsabban túltanultak a viszonylag kis, kb.\ 10\,000 mondatos tanítóhalmazon. Fontos tanulság volt az is, hogy a cikkenkénti felosztás nélkül a modellek teljesítménye túlbecsülhető.
+
+A továbbfejlesztés lehetséges irányai: előtanított szóbeágyazások vagy orvosi szövegeken előtanított transzformer modellek (pl.\ BioBERT~\cite{biobert}) alkalmazása, a mélytanulásos modellek integrálása a webes felületbe, valamint olvashatósági mérőszámok bevonása kiegészítő jellemzőként.
+
+\section*{Munkamegosztás}
+Tohai Olivér: adattisztítás, klasszikus modellek, webes alkalmazás, a közös DL keret (\texttt{dl\_prep.py}), az alapmodell és az összehasonlító kiértékelés. Horváth András: kétirányú LSTM modell és kísérletei. Metzger Barnabás: konvolúciós modell és a szűrők elemzése. Milán Attila Gábor: kétirányú GRU modell és az LSTM--GRU összevetés.
+
+\begin{thebibliography}{00}
+\bibitem{plaba} K. Attal, B. Ondov, and D. Demner-Fushman, ``A dataset for plain language adaptation of biomedical abstracts,'' \textit{Scientific Data}, vol. 10, no. 8, 2023.
+\bibitem{sklearn} F. Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{rf} L. Breiman, ``Random forests,'' \textit{Machine Learning}, vol. 45, no. 1, pp. 5--32, 2001.
+\bibitem{adam} D. P. Kingma and J. Ba, ``Adam: A method for stochastic optimization,'' in \textit{Proc. ICLR}, 2015.
+\bibitem{fasttext} A. Joulin, E. Grave, P. Bojanowski, and T. Mikolov, ``Bag of tricks for efficient text classification,'' in \textit{Proc. EACL}, 2017, pp. 427--431.
+\bibitem{dropout} N. Srivastava, G. Hinton, A. Krizhevsky, I. Sutskever, and R. Salakhutdinov, ``Dropout: A simple way to prevent neural networks from overfitting,'' \textit{J. Mach. Learn. Res.}, vol. 15, pp. 1929--1958, 2014.
+\bibitem{lstm} S. Hochreiter and J. Schmidhuber, ``Long short-term memory,'' \textit{Neural Computation}, vol. 9, no. 8, pp. 1735--1780, 1997.
+\bibitem{birnn} M. Schuster and K. K. Paliwal, ``Bidirectional recurrent neural networks,'' \textit{IEEE Trans. Signal Process.}, vol. 45, no. 11, pp. 2673--2681, 1997.
+\bibitem{kimcnn} Y. Kim, ``Convolutional neural networks for sentence classification,'' in \textit{Proc. EMNLP}, 2014, pp. 1746--1751.
+\bibitem{gru} K. Cho \textit{et al.}, ``Learning phrase representations using RNN encoder-decoder for statistical machine translation,'' in \textit{Proc. EMNLP}, 2014, pp. 1724--1734.
+\bibitem{biobert} J. Lee \textit{et al.}, ``BioBERT: a pre-trained biomedical language representation model for biomedical text mining,'' \textit{Bioinformatics}, vol. 36, no. 4, pp. 1234--1240, 2020.
+\end{thebibliography}
+
+\end{document}

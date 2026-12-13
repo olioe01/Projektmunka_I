@@ -83,4 +83,9 @@ A `save_result` egy `results/<kulcs>.json` fájlt ír (kulcsok: `baseline`, `bil
 | Notebook | Tartalom |
 |---|---|
 | `dl_1_baseline.ipynb` | 1. Embedding + GlobalAveragePooling1D + Dense: `mask_zero` ki/be, Dropout-arányok, tanulási görbék |
+| `dl_5_regularizacio.ipynb` | 5. Túltanulás csökkentése: abláció (word dropout, SpatialDropout1D, szókincs 5000) mind a 4 modellen, kombinált regularizáció, mini Optuna-keresés (~8 perc) → `results/<arch>_tuned.json`, ábrák a `cikk/abrak/` mappába |
 | `dl_osszehasonlitas.ipynb` | 4 klasszikus + DL modellek: tábla, oszlopdiagram, konfúziós mátrixok, tanulási görbék |
+
+## Cikk
+
+Munkaváltozat: [`cikk/cikk.md`](cikk/cikk.md), ábrák: `cikk/abrak/`. PDF/Word: `pandoc cikk/cikk.md -o cikk.pdf`.

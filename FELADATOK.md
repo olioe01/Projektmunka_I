@@ -7,6 +7,14 @@
 | 3 | Barni | Embedding + Conv1D + GlobalMaxPooling1D | `results/cnn.json` ✅ kész |
 | 4 | Attila | Embedding + Bidirectional(GRU) | `results/bigru.json` |
 
+| 5 | közös | Túltanulás csökkentése + hiperparaméter-optimalizálás (mind a 4 modell) | `dl_5_regularizacio.ipynb` → `results/<arch>_tuned.json` |
+| 6 | közös | Cikk | `cikk/cikk.md` (`[…]` = kitöltendő) |
+
+## Következő konzultációig (2 hét)
+
+- **Túltanulás + hiperparaméterek:** kész az első kör: `dl_5_regularizacio.ipynb` (~8 perc CPU-n). Abláció (SpatialDropout1D, word dropout, szókincs 5000) mind a 4 modellen, a kombinált regularizáció teszteredménye (`results/<arch>_tuned.json`), valamint egy mini Optuna-keresés a baseline-on. A legjobb eredmény a BiGRU-é: 82,97%, ami a lineáris SVM (81,43%) felett van. Mindenki nézze meg a saját modelljét; a következő lépés lehet a több seed, a saját modellre szabott Optuna-keresés vagy a GloVe embedding.
+- **Cikk:** a `cikk/cikk.md` vázában a saját modelled leírását (4.2) és eredményeit (5.x) ellenőrizd és egészítsd ki. A szerzőneveket és az intézményt írjátok be.
+
 ## Mindenkire vonatkozik
 
 1. `git pull`, majd `.venv/bin/python -m pip install -r requirements-lock.txt -r requirements-dl.txt` (vagy Colab: töltsd fel a `data.json`, `train_models.py`, `dl_prep.py` fájlokat).
